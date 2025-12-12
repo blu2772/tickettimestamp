@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>TicketTimestamp.Domain</AssemblyName>
+    <RootNamespace>TicketTimestamp.Domain</RootNamespace>
+  </PropertyGroup>
+</Project>
+
+

@@ -1,0 +1,76 @@
+name: tickettimestamp
+
+services:
+  db:
+    image: postgres:16
+    container_name: tickettimestamp-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-tickettimestamp}
+      POSTGRES_USER: ${POSTGRES_USER:-tickettimestamp}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_db}
+      TZ: ${TZ:-Europe/Berlin}
+    ports:
+      - "5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build:
+      context: ../
+      dockerfile: deploy/Dockerfile.api
+    container_name: tickettimestamp-api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_URLS: http://0.0.0.0:8080
+      ASPNETCORE_ENVIRONMENT: Production
+      TZ: ${TZ:-Europe/Berlin}
+
+      ConnectionStrings__Default: Host=db;Port=5432;Database=${POSTGRES_DB:-tickettimestamp};Username=${POSTGRES_USER:-tickettimestamp};Password=${POSTGRES_PASSWORD:-change_me_db}
+
+      Jwt__Issuer: ${JWT_ISSUER:-TicketTimestamp}
+      Jwt__Audience: ${JWT_AUDIENCE:-TicketTimestamp.Web}
+      Jwt__Secret: ${JWT_SECRET:-change_me_super_long_random_secret_at_least_32_chars}
+      Jwt__ExpiresMinutes: ${JWT_EXPIRES_MINUTES:-720}
+
+      App__DisableSelfRegistration: ${DISABLE_SELF_REGISTRATION:-true}
+      App__DataRoot: ${DATA_ROOT:-/data}
+      App__UploadsPath: ${UPLOADS_PATH:-/data/uploads}
+      App__LogsPath: ${LOGS_PATH:-/data/logs}
+      App__AllowedOrigins: ${ALLOWED_ORIGINS:-http://localhost:8081}
+      App__ForwardedHeadersEnabled: ${FORWARDED_HEADERS_ENABLED:-true}
+
+      Seed__AdminUserName: ${SEED_ADMIN_USERNAME:-admin}
+      Seed__AdminEmail: ${SEED_ADMIN_EMAIL:-admin@local}
+      Seed__AdminPassword: ${SEED_ADMIN_PASSWORD:-Admin123!ChangeMe}
+    ports:
+      - "${API_HTTP_PORT:-8080}:8080"
+    volumes:
+      - app-data:/data
+
+  web:
+    build:
+      context: ../
+      dockerfile: deploy/Dockerfile.web
+      args:
+        VITE_API_BASE_URL: http://localhost:${API_HTTP_PORT:-8080}
+    container_name: tickettimestamp-web
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "${WEB_HTTP_PORT:-8081}:80"
+
+volumes:
+  db-data:
+  app-data:
+
+
